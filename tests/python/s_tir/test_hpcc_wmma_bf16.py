@@ -1,0 +1,185 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+"""BF16 HPCC WMMA registration, source-generation, and hardware tests."""
+
+from functools import cache
+
+import numpy as np
+import pytest
+
+import tvm
+import tvm.testing
+from tvm import te
+from tvm.s_tir import TensorIntrin
+from tvm.s_tir.tensor_intrin.hpcc import (
+    get_wmma_intrin_group,
+    shared_16x16_to_local_64x4_layout_A,
+    shared_16x16_to_local_64x4_layout_B,
+    shared_16x16_to_local_64x4_layout_C,
+)
+from tvm.testing import env
+from tvm.testing.tir import mfma_schedule
+
+
+@pytest.mark.parametrize(
+    "trans_b, load_b, compute",
+    [
+        (
+            False,
+            "hpcc_wmma_load_16x16x16_bf16_b_shared",
+            "hpcc_wmma_sync_16x16x16_bf16bf16f32",
+        ),
+        (
+            True,
+            "hpcc_wmma_load_16x16x16_bf16_b_trans_shared",
+            "hpcc_wmma_sync_16x16x16_bf16bf16f32_trans",
+        ),
+    ],
+)
+def test_hpcc_bf16_wmma_group_names(trans_b, load_b, compute):
+    group = get_wmma_intrin_group("shared", "shared", "bfloat16", "float32", trans_b)
+    assert group == {
+        "init": "hpcc_wmma_fill_16x16x16_f32",
+        "load_a": "hpcc_wmma_load_16x16x16_bf16_a_shared",
+        "load_b": load_b,
+        "compute": compute,
+        "store": "hpcc_wmma_store_16x16x16_f32_shared",
+    }
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "hpcc_wmma_load_16x16x16_bf16_a_shared",
+        "hpcc_wmma_load_16x16x16_bf16_b_shared",
+        "hpcc_wmma_load_16x16x16_bf16_b_trans_shared",
+        "hpcc_wmma_sync_16x16x16_bf16bf16f32",
+        "hpcc_wmma_sync_16x16x16_bf16bf16f32_trans",
+        "hpcc_wmma_fill_16x16x16_f32",
+        "hpcc_wmma_store_16x16x16_f32_shared",
+    ],
+)
+def test_hpcc_bf16_wmma_intrinsics_are_registered(name):
+    assert TensorIntrin.get(name) is not None
+
+
+def _make_hpcc_wmma_tile(dtype, trans_b):
+    a = te.placeholder((16, 16), name="A", dtype=dtype)
+    b = te.placeholder((16, 16), name="B", dtype=dtype)
+    k = te.reduce_axis((0, 16), name="k")
+    c = te.compute(
+        (16, 16),
+        lambda i, j: te.sum(
+            a[i, k].astype("float32") * (b[j, k] if trans_b else b[k, j]).astype("float32"),
+            axis=k,
+        ),
+        name="C",
+    )
+    group = get_wmma_intrin_group("shared", "global", dtype, "float32", trans_b)
+
+    def index_map_A(i, j):
+        return (
+            i // 16,
+            j // 16,
+            *shared_16x16_to_local_64x4_layout_A(i % 16, j % 16),
+        )
+
+    def index_map_B(i, j):
+        return (
+            i // 16,
+            j // 16,
+            *shared_16x16_to_local_64x4_layout_B(i % 16, j % 16),
+        )
+
+    def index_map_C(i, j):
+        return (
+            i // 16,
+            j // 16,
+            *shared_16x16_to_local_64x4_layout_C(i % 16, j % 16),
+        )
+
+    return mfma_schedule(
+        te.create_function((a, b, c)),
+        16,
+        dtype,
+        trans_b,
+        [1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1],
+        [1, 1, 1],
+        index_map_A,
+        index_map_B,
+        index_map_C,
+        group["load_a"],
+        group["load_b"],
+        group["compute"],
+        group["init"],
+        group["store"],
+    )
+
+
+@cache
+def _compile_hpcc_wmma_tile(dtype, trans_b):
+    target = tvm.target.Target({"kind": "hpcc", "mcpu": "htcore1000"})
+    return tvm.compile(_make_hpcc_wmma_tile(dtype, trans_b).mod["main"], target=target)
+
+
+@pytest.mark.parametrize(
+    "dtype, source_type",
+    [("float16", "half"), ("bfloat16", "hpcc_bfloat16")],
+)
+@pytest.mark.parametrize("trans_b", [False, True])
+def test_hpcc_wmma_tile_source_generation(dtype, source_type, trans_b):
+    mod = _compile_hpcc_wmma_tile(dtype, trans_b)
+    source = mod.mod.imports[0].inspect_source()
+
+    assert "threadIdx.x" in source
+    assert "__syncthreads()" in source
+    assert source_type in source
+    b_layout = "col_major" if trans_b else "row_major"
+    assert (
+        f"fragment<hthpcc::wmma::matrix_b, 16, 16, 16, {source_type}, hthpcc::wmma::{b_layout}>"
+    ) in source
+    for operation in [
+        "hthpcc::wmma::fragment",
+        "hthpcc::wmma::load_matrix_sync",
+        "hthpcc::wmma::fill_fragment",
+        "hthpcc::wmma::mma_sync",
+        "hthpcc::wmma::store_matrix_sync",
+    ]:
+        assert operation in source
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not env.has_hpcc_compute(10, 0, exact=True), reason="need C500 (htcore1000)")
+@pytest.mark.parametrize("dtype", ["float16", "bfloat16"])
+def test_hpcc_wmma_tile_hardware(dtype):
+    mod = _compile_hpcc_wmma_tile(dtype, False)
+    rng = np.random.default_rng(0)
+    a_np = rng.uniform(-1, 1, (16, 16)).astype(dtype)
+    b_np = rng.uniform(-1, 1, (16, 16)).astype(dtype)
+    expected = a_np.astype("float32") @ b_np.astype("float32")
+
+    def run_and_check():
+        device = tvm.hpcc(0)
+        a = tvm.runtime.tensor(a_np, device=device)
+        b = tvm.runtime.tensor(b_np, device=device)
+        c = tvm.runtime.empty((16, 16), dtype="float32", device=device)
+        mod(a, b, c)
+        device.sync()
+        tvm.testing.assert_allclose(c.numpy(), expected, rtol=1e-2, atol=1e-2)
+
+    tvm.testing.run_with_gpu_lock(run_and_check)

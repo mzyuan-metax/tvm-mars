@@ -1,0 +1,95 @@
+The tvm-mars project is modified from apache/tvm (https://github.com/apache/tvm). Please see the LICENSE for the license for this project.
+
+The following files may have been Modified by mars Integrated Circuits (Shanghai) Co., Ltd. in 2025.
+    modified: .github/workflows/main.yml
+    modified: .pre-commit-config.yaml
+    modified: CMakeLists.txt
+    modified: README.md
+    modified: cmake/config.cmake
+    modified: cmake/modules/LibInfo.cmake
+    modified: include/tvm/meta_schedule/mutator.h
+    modified: include/tvm/meta_schedule/postproc.h
+    modified: include/tvm/meta_schedule/schedule_rule.h
+    modified: include/tvm/runtime/device_api.h
+    modified: include/tvm/runtime/ndarray.h
+    modified: python/tvm/__init__.py
+    modified: python/tvm/dlight/base/utils.py
+    modified: python/tvm/dlight/benchmark/bench.py
+    modified: python/tvm/dlight/gpu/gemv.py
+    modified: python/tvm/dlight/gpu/general_reduction.py
+    modified: python/tvm/dlight/gpu/low_batch_gemv.py
+    modified: python/tvm/dlight/gpu/rmsnorm.py
+    modified: python/tvm/dlight/gpu/transpose.py
+    modified: python/tvm/ffi/__init__.py
+    modified: python/tvm/ffi/cython/device.pxi
+    modified: python/tvm/ffi/ndarray.py
+    modified: python/tvm/meta_schedule/schedule_rule/schedule_rule.py
+    modified: python/tvm/meta_schedule/space_generator/space_generator.py
+    modified: python/tvm/meta_schedule/testing/space_generation.py
+    modified: python/tvm/runtime/ndarray.py
+    modified: python/tvm/target/__init__.py
+    modified: python/tvm/target/detect_target.py
+    modified: python/tvm/target/target.py
+    modified: python/tvm/testing/plugin.py
+    modified: python/tvm/testing/utils.py
+    modified: python/tvm/tir/tensor_intrin/__init__.py
+    modified: src/meta_schedule/mutator/mutator.cc
+    modified: src/meta_schedule/postproc/postproc.cc
+    modified: src/meta_schedule/postproc/verify_gpu_code.cc
+    modified: src/meta_schedule/schedule_rule/schedule_rule.cc
+    modified: src/meta_schedule/space_generator/space_generator.cc
+    modified: src/meta_schedule/utils.h
+    modified: src/runtime/module.cc
+    modified: src/runtime/ndarray.cc
+    modified: src/support/libinfo.cc
+    modified: src/target/tag.cc
+    modified: src/target/target_kind.cc
+    modified: src/tir/analysis/verify_memory.cc
+    modified: src/tir/transforms/default_gpu_schedule.cc
+    modified: src/tir/transforms/lower_thread_allreduce.cc
+    modified: src/tir/transforms/lower_warp_memory.cc
+    modified: src/tir/transforms/unsupported_dtype_legalize.cc
+    modified: tests/lint/check_file_type.py
+    modified: tests/python/all-platform-minimal-test/test_runtime_ndarray.py
+    modified: tests/python/codegen/test_gpu_codegen_allreduce.py
+    modified: tests/python/codegen/test_target_codegen.py
+    modified: tests/python/codegen/test_target_codegen_blob.py
+    modified: tests/python/codegen/test_target_codegen_cuda.py
+    modified: tests/python/codegen/test_target_codegen_device.py
+    modified: tests/python/codegen/test_target_codegen_extern.py
+    modified: tests/python/codegen/test_target_codegen_gpu_common.py
+    modified: tests/python/testing/test_tvm_testing_features.py
+Modification copyright 2025 mars Integrated Circuits (Shanghai) Co., Ltd.
+
+The following files are newly added by mars Integrated Circuits (Shanghai) Co., Ltd. in 2025. All rights reserved.
+    added: CONTRIBUTING.md
+    added: CONTRIBUTING_ZH.md
+    added: README_TVM.md
+    added: README_ZH.md
+    added: cmake/modules/HPCC.cmake
+    added: cmake/utils/FindHPCC.cmake
+    added: imgs/logo.png
+    added: python/tvm/contrib/mxcc.py
+    added: python/tvm/tir/tensor_intrin/hpcc.py
+    added: src/backend/hpcc/runtime/hpcc_common.h
+    added: src/backend/hpcc/runtime/hpcc_device_api.cc
+    added: src/backend/hpcc/runtime/hpcc_module.cc
+    added: src/backend/hpcc/runtime/hpcc_module.h
+    added: src/backend/hpcc/codegen/build_hpcc_off.cc
+    added: src/backend/hpcc/codegen/build_hpcc_on.cc
+    added: src/backend/hpcc/codegen/codegen_hpcc.cc
+    added: src/backend/hpcc/codegen/codegen_hpcc.h
+    added: src/backend/hpcc/codegen/intrin_rule_hpcc.cc
+    added: src/backend/hpcc/codegen/hpcc_fallback_module.cc
+    added: src/backend/hpcc/codegen/hpcc_fallback_module.h
+    added: src/backend/hpcc/codegen/target_kind.cc
+    added: src/backend/hpcc/codegen/literal/hpcc_half_t.h
+    added: tests/python/codegen/test_target_codegen_hpcc.py
+    added: tests/scripts/notice.py
+
+---------------------------------------------------
+The following is content of the NOTICE file of apache/tvm:
+Apache TVM
+Copyright 2019-2023 The Apache Software Foundation
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).

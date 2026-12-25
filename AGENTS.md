@@ -93,5 +93,5 @@ tensorize/wmma 的 **fp16** 内核路径生成的设备源码使用 `half`，但
 | 日期 | 场景 | 结论 | 说明与处理 |
 |---|---|---|---|
 | 2026-12-25 | 一键 runner 入库 + 真机契约终验 | **ALL PASS**（契约面） | `bash mars/tests/run_all.sh`：tvm 导入 + `Target("hpcc")` 面探针；python tvm 包未在真机构建（libtvm.so 产物在位）→ env 步诚实 SKIP 记环境缺失；包构建后复跑即全实证 |
-| 2026-12-25 | kernel e2e 执行面定界 | ❌ 根因实锤 | 包组装+import+Target+编译全绿；执行阻塞=0.18 构建 USE_CUDA=OFF（runtime 无 CUDA device API）；USE_CUDA=ON 重配被 cu-bridge nvcc shim 输出破坏 TVM CUDA.cmake 版本解析（三次试配死路实证）——SDK 侧 shim 格式对齐后复跑 |
+| 2026-12-25 | kernel e2e 执行面定界 | ❌ 根因实锤 | 包组装+import+Target+编译全绿；执行阻塞=0.18 构建 USE_CUDA=OFF（runtime 无 CUDA device API）；USE_CUDA=ON 重配死路实证链：cmake 缺 PATH → CUDA toolkit 缺失 → cu-bridge nvcc shim 后端 gohtccbin 全树缺失（直调 cucc 亦失败，工具链级损坏）——SDK 侧补 gohtccbin 后重配复跑 |
 | 2026-12-25 | 四态清单新增 | 在位 | `mars/reports/ops-coverage.md`（门禁接线面 1/1=100%；kernel e2e ⏳ 待包）；README 中英双版；审计误报放行（libbacktrace configure shell 测试串，自然词；子模块内部 CI 文件完整性例外） |

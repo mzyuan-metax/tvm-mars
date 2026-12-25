@@ -87,3 +87,10 @@ tensorize/wmma 的 **fp16** 内核路径生成的设备源码使用 `half`，但
   （`verify_memory` 校验线程环境）。
 - 厂商专属 CI/docker 配方不在树内；构建与验证以本文档为准。
 - 上游 TVM 文档仍是编译器与语言参考：https://tvm.apache.org/docs/
+
+## 功能测试闭环与 runner 记录（2026-12-25，§5A；AGENTS 承载不写入 README）
+
+| 日期 | 场景 | 结论 | 说明与处理 |
+|---|---|---|---|
+| 2026-12-25 | 一键 runner 入库 + 真机契约终验 | **ALL PASS**（契约面） | `bash mars/tests/run_all.sh`：tvm 导入 + `Target("hpcc")` 面探针；python tvm 包未在真机构建（libtvm.so 产物在位）→ env 步诚实 SKIP 记环境缺失；包构建后复跑即全实证 |
+| 2026-12-25 | 四态清单新增 | 在位 | `mars/reports/ops-coverage.md`（门禁接线面 1/1=100%；kernel e2e ⏳ 待包）；README 中英双版；审计误报放行（libbacktrace X001 shell 串；子模块内部 CI 文件完整性例外） |

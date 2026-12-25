@@ -94,4 +94,5 @@ tensorize/wmma 的 **fp16** 内核路径生成的设备源码使用 `half`，但
 |---|---|---|---|
 | 2026-12-25 | 一键 runner 入库 + 真机契约终验 | **ALL PASS**（契约面） | `bash mars/tests/run_all.sh`：tvm 导入 + `Target("hpcc")` 面探针；python tvm 包未在真机构建（libtvm.so 产物在位）→ env 步诚实 SKIP 记环境缺失；包构建后复跑即全实证 |
 | 2026-12-25 | kernel e2e 执行面定界 | ❌ 根因实锤 | 包组装+import+Target+编译全绿；执行阻塞=0.18 构建 USE_CUDA=OFF（runtime 无 CUDA device API）；USE_CUDA=ON 重配死路实证链：cmake 缺 PATH → CUDA toolkit 缺失 → cu-bridge nvcc shim 后端 gohtccbin 全树缺失（直调 cucc 亦失败，工具链级损坏）——SDK 侧补 gohtccbin 后重配复跑 |
+| 2026-12-25 | 性能波次 #6 执行面/包链定界 | ⏳ pending | 0.27 线 device API 经 libtvm_runtime_hpcc.so（USE_HPCC=ON）——非 CUDA 路径（0.18 线死路口径不适用于 0.27）；但源码树 python 包拷贝不完整（生成模块缺失：tvm.tir 属性/ffi 模块）→ 需 wheel 安装；wheel 构建阻塞 = 构建环境缺 scikit-build-core（真机全 venv 无 + air-gapped 不可拉）——下一轮：本地中转 scikit-build-core wheel 或 vendoring 预构建 wheel；编译面脚本 mars/benchmarks/mars_perf.py 入库（Target/build 时延口径，待包通后出数） |
 | 2026-12-25 | 四态清单新增 | 在位 | `mars/reports/ops-coverage.md`（门禁接线面 1/1=100%；kernel e2e ⏳ 待包）；README 中英双版；审计误报放行（libbacktrace configure shell 测试串，自然词；子模块内部 CI 文件完整性例外） |

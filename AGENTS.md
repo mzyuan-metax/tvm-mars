@@ -93,4 +93,4 @@ tensorize/wmma 的 **fp16** 内核路径生成的设备源码使用 `half`，但
 | 日期 | 场景 | 结论 | 说明与处理 |
 |---|---|---|---|
 | 2026-12-25 | 一键 runner 入库 + 真机契约终验 | **ALL PASS**（契约面） | `bash mars/tests/run_all.sh`：tvm 导入 + `Target("hpcc")` 面探针；python tvm 包未在真机构建（libtvm.so 产物在位）→ env 步诚实 SKIP 记环境缺失；包构建后复跑即全实证 |
-| 2026-12-25 | 四态清单新增 | 在位 | `mars/reports/ops-coverage.md`（门禁接线面 1/1=100%；kernel e2e ⏳ 待包）；README 中英双版；审计误报放行（libbacktrace X001 shell 串；子模块内部 CI 文件完整性例外） |
+| 2026-12-25 | 四态清单新增 | 在位 | `mars/reports/ops-coverage.md`（门禁接线面 1/1=100%；kernel e2e ⏳ 待包）；README 中英双版；审计误报放行（libbacktrace configure shell 测试串，自然词；子模块内部 CI 文件完整性例外） |

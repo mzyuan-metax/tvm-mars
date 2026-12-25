@@ -5,8 +5,7 @@
 **Apache TVM** 是端到端的张量 IR/DSL 深度学习编译栈：以统一 IR 连接模型编译、算子生成与运行时部署。本仓是 TVM 的 **Mars HTHPCC（hpcc）源码移植版**：提供 `hpcc` 目标后端（TIR/s_tir → hpcc 源码 codegen → `htcc` 设备编译 → 设备二进制 → `hc_runtime` 启动），使 TVM 能在 Mars GPU 上编译与运行，并已完成真卡功能验证。
 
 > 上游源：[apache/tvm](https://github.com/apache/tvm)（Apache-2.0）。
-> **Mars 版本**：`tvm0.27.0-hpcc3.10.2.6`——
-> 本仓发布版本标识；其余版本线信息见 tags 与 [AGENTS.md](AGENTS.md)。
+> 版本线与发布标识（含 SDK 版本）见 [AGENTS.md](AGENTS.md) 与 tags。
 
 ## 特性
 

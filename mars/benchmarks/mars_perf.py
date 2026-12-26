@@ -1,44 +1,52 @@
 #!/usr/bin/env python3
-"""tvm-mars perf baseline (compiler surface, compile-only).
+"""tvm-mars perf baseline (compiler surface, 0.27 tirx API).
 
-Execution surface is blocked on this host (0.18 build USE_CUDA=OFF -> no CUDA
-device API; cu-bridge gohtccbin missing), so the ledger covers the compile
-path: Target("hpcc") resolution + tir->hpcc codegen/build latency, which is
-the part that runs on a CPU-only host.
+0.27 removed te.create_schedule / top-level tvm.build; the canonical compile
+path is `tvm.tirx.compile(IRModule, target, pipeline="tirx")` (repo test idiom).
+This ledger measures the compiler surface: import cost, device registration,
+target resolution, and per-kernel compile latency (the hpcc codegen path).
+Kernel EXECUTION correctness is gated by the repo pytest hardware suite
+(test_hpcc_launch / test_codegen_hpcc / test_hpcc_wmma_bf16).
 
-Usage (real machine):
-  PYTHONPATH=/home/test/tvm-mars-py python mars/benchmarks/mars_perf.py
+Usage:
+  python mars/benchmarks/mars_perf.py
 """
+import statistics
 import time
 
+t0 = time.perf_counter()
 import tvm
-from tvm import te
+t_import = time.perf_counter() - t0
 
-def main():
+from tvm.script import tirx as T
+
+t0 = time.perf_counter()
+d = tvm.device("hpcc", 0)
+t_device = time.perf_counter() - t0
+print(f"import_s={t_import:.4f} device_s={t_device:.4f} exist={d.exist} "
+      f"max_threads={d.max_threads_per_block}")
+
+tgt = tvm.target.Target("hpcc")
+print(f"target={str(tgt)!r} mcpu={getattr(tgt, 'attrs', {}).get('mcpu', '?')}")
+
+N = 1 << 20
+
+BLOCK = 256
+GRID = N // BLOCK
+
+@T.function
+def vadd(A: T.Tensor((N,), "float32"), B: T.Tensor((N,), "float32"),
+         C: T.Tensor((N,), "float32")):
+    T.device_entry(launch=T.hpcc.LaunchConfig(grid=GRID, block=(BLOCK,)))
+    i = T.hpcc.block_idx("x") * BLOCK + T.hpcc.thread_idx("x")
+    if i < N:
+        C[i] = A[i] + B[i]
+
+ts = []
+for _ in range(3):
     t0 = time.perf_counter()
-    tgt = tvm.target.Target("hpcc")
-    t_target = time.perf_counter() - t0
-
-    n = 1 << 20
-    A = te.placeholder((n,), name="A")
-    B = te.placeholder((n,), name="B")
-    C = te.compute((n,), lambda i: A[i] + B[i], name="C")
-    s = te.create_schedule(C.op)
-    t0 = time.perf_counter()
-    with tgt:
-        mod = tvm.build(s, [A, B, C], name="vadd", target=tgt)
-    t_build = time.perf_counter() - t0
-    t0 = time.perf_counter()
-    fn = mod.get_function("vadd")  # function resolution only, no launch
-    t_getfn = time.perf_counter() - t0
-
-    print("| surface | latency s |")
-    print("|---|---|")
-    print(f"| Target(\"hpcc\") resolve | {t_target:.4f} |")
-    print(f"| tir vector-add 1M build (htcc codegen) | {t_build:.3f} |")
-    print(f"| get_function resolve | {t_getfn:.4f} |")
-    print("EXEC SKIPPED: device API unavailable on host (USE_CUDA=OFF build; gohtccbin missing)")
-    print("PERF_COMPILE_OK")
-
-if __name__ == "__main__":
-    main()
+    mod = tvm.tirx.compile(tvm.IRModule({"main": vadd}), target=tgt, pipeline="tirx")
+    ts.append(time.perf_counter() - t0)
+print(f"tirx_compile_vadd_ms median={statistics.median(ts)*1000:.1f} "
+      f"(runs={[round(t*1000,1) for t in ts]})")
+print("TVMDFFI27_PERF_OK")

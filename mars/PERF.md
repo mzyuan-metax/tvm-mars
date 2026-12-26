@@ -24,11 +24,26 @@
    half 未声明限制族为相邻嫌疑）；不做硬修（厂商/codegen 工作项）。
 3. 微基准时延（compile/run 拆分）待脚本 API 适配后入台账。
 
+## 0.27 编译面基线（2026-12-26 实测，tirx 口径）
+
+| 项 | 结果 |
+|---|---|
+| import tvm（一次性） | **6.89 s** |
+| device hpcc exist / max_threads | **True / 1024** |
+| target 解析 | kind=hpcc, mcpu=htcore1000, warp=64, smem=65536 |
+| tirx.compile vadd（N=1M, grid=4096/block=256） | **280.0 ms 中位**（runs 357.2/280.0/277.8） |
+
+0.27 API 口径入档：`te.create_schedule`/顶层 `tvm.build` 已移除 → 规范路径
+`tvm.tirx.compile(IRModule, target, pipeline="tirx")` + `@T.function` +
+`T.device_entry(launch=T.hpcc.LaunchConfig(...))` 低阶方言（仓内 codegen 测试同口径）；
+htcc 须在 PATH（tirx→htcc 链）。
+
 ## 复现命令
 
 ```bash
 export HPCC_PATH=/opt/hpcc; export PATH=$HPCC_PATH/htgpu_llvm/bin:$PATH
 export LD_LIBRARY_PATH=$SP/tvm/lib:$SP/tvm_ffi/lib:/opt/hpcc/ompi/lib:...
+python mars/benchmarks/mars_perf.py   # 0.27 tirx 编译面（本台账）
 python -c "import tvm; d=tvm.device('hpcc',0); print(d.exist, d.max_threads_per_block)"
 python -m pytest tests/python/contrib/test_htcc_arch.py \
   tests/python/tirx/test_hpcc_launch.py tests/python/tirx/codegen/test_codegen_hpcc.py -q

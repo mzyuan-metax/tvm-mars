@@ -144,7 +144,10 @@ void CodeGenCHost::PrintType(const PrimType& type, std::ostream& os) {  // NOLIN
   if (type.MatchesCode(DLDataTypeCode::kDLFloat)) {
     switch (type.bits()) {
       case 16:
-        os << "half";
+        // host C compilation has no CUDA `half`; _Float16 is gcc-native
+        // IEEE binary16 (same encoding as CUDA half) and keeps host-wrapper
+        // fp16 pointer arithmetic type-correct without extra headers.
+        os << "_Float16";
         break;
       case 32:
         os << "float";

@@ -1,48 +1,109 @@
+[中文版](README_CN.md)
+
 # tvm-mars
 
-## 概述
+## 1. Overview
 
-**Apache TVM** 是端到端的张量 IR/DSL 深度学习编译栈：以统一 IR 连接模型编译、算子生成与运行时部署。本仓是 TVM 的 **Mars HTHPCC（hpcc）源码移植版**：提供 `hpcc` 目标后端（TIR/s_tir → hpcc 源码 codegen → `htcc` 设备编译 → 设备二进制 → `hc_runtime` 启动），使 TVM 能在 Mars GPU 上编译与运行，并已完成真卡功能验证。
+**Apache TVM** is an end-to-end tensor IR/DSL deep-learning compiler stack that
+connects model compilation, operator generation, and runtime deployment through a
+unified IR. This repository is the **Mars HTHPCC (hpcc) source port** of TVM:
 
-> 上游源：[apache/tvm](https://github.com/apache/tvm)（Apache-2.0）。
-> 版本线与发布标识（含 SDK 版本）见 [AGENTS.md](AGENTS.md) 与 tags。
+1. First-class `hpcc` target backend: TIR/s_tir → hpcc source codegen → `htcc`
+   device compilation → device binary → launch via `hc_runtime`.
+2. Device API registered through the standalone runtime library
+   `libtvm_runtime_hpcc.so` (built with `USE_HPCC=ON`).
+3. Functionally verified on real Mars GPU hardware.
 
-## 特性
+> Upstream source: [apache/tvm](https://github.com/apache/tvm) (Apache-2.0).
 
-**支持**：
-- `hpcc` 目标后端：`tvm.target.Target("hpcc")`，架构经 `hpccinfo` 自动探测；
-- 设备 API：`tvm.device("hpcc")` 经独立运行库 `libtvm_runtime_hpcc.so` 注册（`USE_HPCC=ON` 时构建）；
-- TIR/s_tir codegen、kernel launch、tile 原语与 WMMA/MMA tensorize（bf16 全路径）；
-- 运行时设备查询走 hc_runtime API；TVM 本体不依赖 torch。
+### Versions
 
-**不支持 / 已知限制**：
-- fp16 MMA/WMMA tensorize 路径存在已知问题（发射路径 half 定义未置位，共 8 项后端测试受影响；bf16 全部路径与非 tensorize 的 fp16 路径不受影响，修复列为后续项，细节见 AGENTS.md）；
-- 漏开 `USE_HPCC` 时设备 API 不可用（`tvm.device("hpcc")` 报错）。
-
-**分支与版本特性**：
-
-| 分支 | 版本 | 特性要点 |
+| Branch | Version | Highlights |
 |---|---|---|
-| `main` | 0.27.0 | 当前线：hpcc 后端（目标解析/设备 API/codegen/launch/tile/WMMA） |
-| `0.18` | 0.18 | 历史版本线 |
+| `main` | 0.27.0 | Current line: hpcc backend (target parsing / device API / codegen / launch / tile / WMMA) |
+| `0.18` | 0.18.0 | Historical version line |
 
-## 编译
+> Version lines and release identifiers (incl. SDK version) are recorded in
+> [AGENTS.md](AGENTS.md) and tags; this section lists upstream versions only.
 
-前置条件：Linux x86_64 + gcc ≥ 9（C++17）+ CMake ≥ 3.18 + Ninja + Python（含开发头文件）+ cython + HPCC SDK；`USE_HPCC` 构建仅需 `3rdparty/tvm-ffi` 子模块。
+## 2. Features
+
+**Supported**:
+
+1. `hpcc` target backend: `tvm.target.Target("hpcc")`; architecture auto-detected
+   via `hpccinfo`.
+2. Device API: `tvm.device("hpcc")` registered through the standalone runtime
+   library `libtvm_runtime_hpcc.so` (built with `USE_HPCC=ON`).
+3. TIR/s_tir codegen, kernel launch, tile primitives, and WMMA/MMA tensorize
+   (all bf16 paths).
+4. Runtime device queries via the hc_runtime API; TVM core does not depend on
+   torch.
+
+**Not supported / known limitations**:
+
+1. fp16 MMA/WMMA tensorize paths: the `half` definition block is not emitted on
+   the tensorize launch path (8 backend tests affected; all bf16 paths and
+   non-tensorize fp16 paths are unaffected — fix tracked as follow-up, details
+   in [AGENTS.md](AGENTS.md)).
+2. Missing `USE_HPCC`: the device API is unavailable (`tvm.device("hpcc")`
+   reports "Device API hpcc is not enabled").
+
+## 3. Functionality
+
+1. Compile TVM programs (TIR/s_tir kernels) for the `hpcc` target.
+2. Represent and query Mars GPU devices (`tvm.device("hpcc")`).
+3. Launch compiled device binaries via `hc_runtime`.
+4. Compiler and language reference: upstream TVM docs (tvm.apache.org/docs).
+
+**Test coverage** (five-category coverage; test what exists — only involved
+categories are listed):
+
+| Category | Coverage | List |
+|---|---|---|
+| Operators (target backend) | 1/1 = 100% (gate-wiring surface; the kernel-e2e item is closed on wmma hardware-suite evidence, see AGENTS.md) | [ops-coverage.md](mars/reports/ops-coverage.md) |
+
+> hpcc backend pytest suite (target parsing, device API, codegen, launch, tile,
+> WMMA): 126 passed; the 8 fp16 tensorize items are the known limitation above
+> (per-item data in [AGENTS.md](AGENTS.md)).
+
+## 4. Prompt
+
+Copy the following prompt to your AI agent (full version and constraints:
+[mars/PROMPT.md](mars/PROMPT.md)):
+
+```text
+Install and verify tvm-mars on a Mars HTHPCC real-machine environment; execute
+in order, report each step, stop on failure:
+1. Detect environment: HPCC SDK (hpccinfo / htcc on PATH), Python >= 3.10,
+   CMake, Ninja, cython;
+2. Get source: git clone https://github.com/mzyuan-metax/tvm-mars.git &&
+   git submodule update --init --recursive --depth 1 3rdparty/tvm-ffi;
+3. Build: cmake -S . -B build -G Ninja -DUSE_HPCC=ON &&
+   cmake --build build -j$(nproc);
+4. Install: cd python && SETUPTOOLS_SCM_PRETEND_VERSION=<version> pip wheel .
+   --no-deps --no-build-isolation -w dist && pip install dist/apache_tvm-*.whl;
+5. Run demo and verify: python -c "import tvm; d=tvm.device('hpcc',0);
+   print(d.exist, d.max_threads_per_block)" plus the hpcc backend pytest suite
+   (commands in AGENTS.md).
+```
+
+## 5. Build
 
 ```bash
 git submodule update --init --recursive --depth 1 3rdparty/tvm-ffi
 cmake -S . -B build -G Ninja -DUSE_HPCC=ON
 cmake --build build -j$(nproc)
-cd python && SETUPTOOLS_SCM_PRETEND_VERSION=<version> pip wheel . --no-deps --no-build-isolation -w dist
+cd python
+SETUPTOOLS_SCM_PRETEND_VERSION=<version> pip wheel . --no-deps --no-build-isolation -w dist
 ```
 
-完整构建环境、依赖与实机注意事项（含版本号派生机制）见 [AGENTS.md](AGENTS.md)。
+> Full build environment, dependencies, and real-machine notes (incl. version
+> derivation): [AGENTS.md](AGENTS.md); dependencies in section 8.
 
-## 验证
+## 6. Verify
 
 ```bash
-python -c "import tvm; d=tvm.device('hpcc',0); print(d.exist, d.max_threads_per_block)"
+python -c "import tvm; d=tvm.device('hpcc',0); print(tvm.__version__, d.exist, d.max_threads_per_block)"
 python -m pytest tests/python/contrib/test_htcc_arch.py \
   tests/python/tirx/test_hpcc_launch.py \
   tests/python/tirx/codegen/test_codegen_hpcc.py \
@@ -50,18 +111,46 @@ python -m pytest tests/python/contrib/test_htcc_arch.py \
   tests/python/s_tir/test_hpcc_wmma_bf16.py -q
 ```
 
-测试条件：Mars GPU 真卡；`htcc` 须在 PATH 上、`LD_LIBRARY_PATH` 须含 SDK 运行库与 MPI 库路径（见 AGENTS.md）。hpcc 后端套件（目标解析、设备 API、codegen、launch、tile、WMMA）通过（逐项实测数据与 fp16 tensorize 已知项见 [AGENTS.md](AGENTS.md)）。
+> Test conditions (real Mars GPU; `htcc` on PATH; `LD_LIBRARY_PATH` incl. SDK
+> runtime and MPI libs) and per-item data: [AGENTS.md](AGENTS.md); coverage
+> list: [mars/reports/](mars/reports/).
 
-## 运行
+## 7. Run (Demo)
 
-- 使用形态：以 TVM 程序在 hpcc 目标上编译运行——`tvm.target.Target("hpcc")` 编译 TIR/s_tir kernel，`tvm.device("hpcc")` 表示设备；设备查询与后端测试入口见「验证」节。
-- 编译器与语言参考：见上游 TVM 文档（tvm.apache.org/docs）。
-- 算子性能：未开展专项基准（如实标注）。
+```bash
+python -c "import tvm; print(tvm.target.Target('hpcc')); print(tvm.device('hpcc', 0).exist)"
+```
 
-## Release 情况
+1. Usage shape: compile TIR/s_tir kernels for the `hpcc` target and launch them
+   on `tvm.device("hpcc")` — end-to-end kernel examples are the hpcc backend
+   tests in section 6.
+2. Compiler and language reference: upstream TVM docs (tvm.apache.org/docs).
+3. No separate demo samples yet (honest note); operator performance benchmarking
+   not started — current status in the [mars/PERF.md](mars/PERF.md) ledger.
 
-各版本以 tag 发布（源码发布，不附预编译 wheel）；见 [Releases](../../releases) 页。
-许可与引用：见 [LICENSE](LICENSE)（Apache-2.0）；若对您的研究有帮助，请引用原始工作（引用信息见上游仓库）。
+## 8. Requirements
+
+1. **Hardware**: Mars GPU.
+2. **Software floor**: HTHPCC SDK ≥ 3.10.2.6 (minimum constraint; exact build
+   version in [AGENTS.md](AGENTS.md)); driver ready; Python ≥ 3.10 (verified
+   3.12).
+3. **Key dependencies**:
+
+| Dependency | Version | Notes |
+|---|---|---|
+| cython | — | python FFI extension build |
+| apache-tvm-ffi | built from the `3rdparty/tvm-ffi` submodule | FFI layer (upstream submodule) |
+| numpy / ml_dtypes / psutil | — | functional tests only |
+
+> Dependency details and the runtime stack: [AGENTS.md](AGENTS.md) (single
+> source of truth in-repo).
+
+## 9. Release
+
+1. Each version is released as a tag (source release; no prebuilt wheel
+   attached); see the [Releases](../../releases) page.
+2. License and citation: see [LICENSE](LICENSE) (Apache-2.0); if it helps your
+   research, please cite the original work (citation info in the upstream repo).
 
 ## Disclaimer / 免责声明
 
